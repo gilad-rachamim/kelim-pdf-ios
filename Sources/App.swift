@@ -206,7 +206,7 @@ struct HomeView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Image(systemName: tool.icon).font(.title2).foregroundStyle(Theme.lime)
                             Text(tool.title).font(.subheadline.bold()).foregroundStyle(.white)
-                            Text(tool.hint).font(.caption).foregroundStyle(.secondary)
+                            Text(tool.hint).font(.caption).foregroundStyle(Color(white: 0.7))
                         }
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)

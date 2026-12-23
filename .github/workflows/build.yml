@@ -36,6 +36,8 @@ jobs:
           xcrun simctl launch --console-pty "$DEVICE" com.hakelim.pdf -selftest > shots/selftest.txt 2>&1 &
           for i in $(seq 1 90); do grep -q "SELFTEST DONE" shots/selftest.txt && break; sleep 2; done
           cat shots/selftest.txt
+          sleep 10
+          cp ~/Library/Logs/DiagnosticReports/KelimPDF* shots/ 2>/dev/null || true
           grep -q "SELFTEST DONE" shots/selftest.txt
           ! grep -q "SELFTEST FAIL" shots/selftest.txt
       - uses: actions/upload-artifact@v4

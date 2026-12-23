@@ -46,6 +46,13 @@ enum SelfTest {
             clip = try await Clip.load(try await sampleVideo())
             return clip.duration > 1.5
         }
+        await check("video-join-rotate") {
+            var s = VideoSettings()
+            s.turns = 1
+            s.speed = 2
+            let out = try await VideoEngine.export([clip, clip], s) { _ in }
+            return byteCount(out) > 0
+        }
         await check("video-join-rotate-text") {
             var s = VideoSettings()
             s.turns = 1
