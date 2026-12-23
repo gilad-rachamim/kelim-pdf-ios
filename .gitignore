@@ -1,0 +1,4 @@
+*.p8
+build/
+*.xcodeproj/
+Info.plist

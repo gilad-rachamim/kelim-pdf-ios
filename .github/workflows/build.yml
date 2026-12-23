@@ -1,0 +1,45 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project KelimPDF.xcodeproj -scheme KelimPDF -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -60
+      - name: Run in simulator
+        run: |
+          mkdir -p shots
+          DEVICE=$(xcrun simctl list devices available | grep -m1 -E '^ +iPhone' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" build/Build/Products/Debug-iphonesimulator/KelimPDF.app
+          xcrun simctl launch "$DEVICE" com.hakelim.pdf
+          sleep 15
+          xcrun simctl io "$DEVICE" screenshot shots/1-guide.png
+          xcrun simctl terminate "$DEVICE" com.hakelim.pdf
+          xcrun simctl launch "$DEVICE" com.hakelim.pdf -seenGuide YES
+          sleep 8
+          xcrun simctl io "$DEVICE" screenshot shots/2-home.png
+          xcrun simctl terminate "$DEVICE" com.hakelim.pdf
+          xcrun simctl launch --console-pty "$DEVICE" com.hakelim.pdf -selftest > shots/selftest.txt 2>&1 &
+          for i in $(seq 1 90); do grep -q "SELFTEST DONE" shots/selftest.txt && break; sleep 2; done
+          cat shots/selftest.txt
+          grep -q "SELFTEST DONE" shots/selftest.txt
+          ! grep -q "SELFTEST FAIL" shots/selftest.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots
