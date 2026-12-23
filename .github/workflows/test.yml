@@ -1,0 +1,45 @@
+# בדיקות אייפון בענן: שני סימולטורים (קטן+בהיר+טקסט ענק, Pro Max+כהה)
+name: test
+on:
+  push:
+    branches: [tests]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: small-light-bigtext, pick: 'iPhone (SE|1[6-9]e)', look: light, size: accessibility-large}
+          - {name: max-dark, pick: 'iPhone 1[6-9] Pro Max', look: dark, size: large}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: Test
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available | grep -m1 -E '^ +${{ matrix.pick }} \(' | grep -oE '[0-9A-F-]{36}') \
+            || { echo "no simulator matches"; xcrun simctl list devices available; exit 1; }
+          xcrun simctl list devices available | grep "$DEVICE"
+          xcrun simctl boot "$DEVICE"; xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl ui "$DEVICE" appearance ${{ matrix.look }}
+          xcrun simctl ui "$DEVICE" content_size ${{ matrix.size }}
+          if [ -f ci/mock.py ]; then python3 ci/mock.py > mock.log 2>&1 & fi
+          xcodebuild -project KelimPDF.xcodeproj -scheme KelimPDF -destination "id=$DEVICE" \
+            -resultBundlePath result.xcresult CODE_SIGNING_ALLOWED=NO test > test.log 2>&1 || status=$?
+          grep -E "error:|Test Case .*(passed|failed)|AUDIT|Executed|\*\* TEST" test.log | head -150
+          exit ${status:-0}
+      - name: Screenshots
+        if: always()
+        run: xcrun xcresulttool export attachments --path result.xcresult --output-path shots || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            shots
+            test.log
