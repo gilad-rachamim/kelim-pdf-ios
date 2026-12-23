@@ -132,26 +132,26 @@ enum VideoEngine {
         vc.instructions = instructions
 
         let text = s.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty {
-            let image = PDFEngine.textImage(text, size: max(14, short * 0.07), color: .white,
-                                            background: UIColor.black.withAlphaComponent(0.6))
-            let k = min(1, render.width * 0.92 / image.size.width)
-            let w = image.size.width * k, h = image.size.height * k
-            let parent = CALayer(), videoLayer = CALayer(), textLayer = CALayer()
-            parent.frame = CGRect(origin: .zero, size: render)
-            videoLayer.frame = parent.frame
-            // בייצוא ציר ה-y מתחיל מלמטה
-            textLayer.frame = CGRect(x: (render.width - w) / 2,
-                                     y: s.textTop ? render.height - h - render.height * 0.06 : render.height * 0.06,
-                                     width: w, height: h)
-            textLayer.contents = image.cgImage
-            parent.addSublayer(videoLayer)
-            parent.addSublayer(textLayer)
-            vc.animationTool = AVVideoCompositionCoreAnimationTool(postProcessingAsVideoLayer: videoLayer, in: parent)
-        }
-
         let preset = s.shortSide > 0 && s.shortSide < 480 ? AVAssetExportPresetMediumQuality : AVAssetExportPresetHighestQuality
-        return try await run(comp, preset: preset, type: .mp4, ext: "mp4", videoComposition: vc,
+        let framed = try await run(comp, preset: preset, type: .mp4, ext: "mp4", videoComposition: vc,
+                                   limit: text.isEmpty ? s.maxMB : 0, progress: progress)
+        if text.isEmpty { return framed }
+
+        // מעבר שני: הטקסט מונח על כל פריים
+        let image = PDFEngine.textImage(text, size: max(14, short * 0.07), color: .white,
+                                        background: UIColor.black.withAlphaComponent(0.6))
+        guard let cg = image.cgImage else { throw AppError("לא הצלחתי ליצור את הטקסט") }
+        let k = min(1, render.width * 0.92 / image.size.width)
+        // ב-CoreImage ציר ה-y מתחיל מלמטה
+        let y = s.textTop ? render.height - image.size.height * k - render.height * 0.06 : render.height * 0.06
+        let overlay = CIImage(cgImage: cg)
+            .transformed(by: CGAffineTransform(scaleX: k, y: k))
+            .transformed(by: CGAffineTransform(translationX: (render.width - image.size.width * k) / 2, y: y))
+        let source = AVURLAsset(url: framed)
+        let captions = try await AVMutableVideoComposition.videoComposition(with: source) { request in
+            request.finish(with: overlay.composited(over: request.sourceImage), context: nil)
+        }
+        return try await run(source, preset: preset, type: .mp4, ext: "mp4", videoComposition: captions,
                              limit: s.maxMB, progress: progress)
     }
 
