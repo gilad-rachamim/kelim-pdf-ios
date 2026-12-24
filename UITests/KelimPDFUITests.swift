@@ -358,7 +358,10 @@ final class KelimPDFUITests: XCTestCase {
         try openVideo()
         let end = app.sliders["סוף"]
         scrollTo(end)
-        end.adjust(toNormalizedSliderPosition: 0.5)
+        // בעברית הסליידר הפוך (הסוף בצד שמאל) ו-adjust לא מוצא את הידית, ולכן גוררים אותה ידנית לאמצע
+        end.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.5))
+            .press(forDuration: 0.2, thenDragTo: end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+        XCTAssertEqual(Double(String(describing: end.value ?? "").filter { "0123456789.".contains($0) }) ?? -1, 1.5, accuracy: 0.4, "end slider did not move")
         tap(button("סיבוב ברבע"))
         let result = try makeVideo()
         XCTAssertEqual(seconds(result), 1.5, accuracy: 0.5)
