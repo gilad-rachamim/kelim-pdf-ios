@@ -135,6 +135,8 @@ enum PDFEngine {
         let steps: [(CGFloat, CGFloat)] = [(2.0, 0.7), (1.5, 0.6), (1.2, 0.5), (1.0, 0.45), (0.8, 0.35), (0.6, 0.3)]
         var last: URL?
         for (scale, quality) in steps {
+            // הניסיון הקודם היה גדול מדי: מוחקים, שלא יישארו עותקים כבדים בטלפון
+            if let last { try? FileManager.default.removeItem(at: last.deletingLastPathComponent()) }
             let out = try write("מכווץ") { ctx in
                 for i in 0..<doc.pageCount {
                     try autoreleasepool {
