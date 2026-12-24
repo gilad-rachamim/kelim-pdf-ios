@@ -91,7 +91,13 @@ struct ToolView: View {
             }
             .ignoresSafeArea()
         }
-        .onAppear { if files.isEmpty, let initial { add([initial]) } }
+        .onAppear {
+            guard files.isEmpty, let initial else { return }
+            add([initial])
+            #if DEBUG
+            if many { add(testSamples.dropFirst().compactMap { try? importFile($0) }) }
+            #endif
+        }
     }
 
     private func save(_ image: UIImage) -> URL? {

@@ -9,7 +9,12 @@ struct AppError: LocalizedError {
 }
 
 func outURL(_ name: String, _ ext: String) -> URL {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("out/\(UUID().uuidString)")
+    var base = FileManager.default.temporaryDirectory.appendingPathComponent("out")
+    #if DEBUG
+    // בדיקות בלבד: תוצרים לתיקייה שהבדיקה קוראת
+    if let path = ProcessInfo.processInfo.environment["UITEST_OUT"] { base = URL(fileURLWithPath: path) }
+    #endif
+    let dir = base.appendingPathComponent(UUID().uuidString)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return dir.appendingPathComponent(name).appendingPathExtension(ext)
 }
@@ -96,7 +101,9 @@ enum PDFEngine {
             let nums = part.split(separator: "-").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
             guard let a = nums.first else { continue }
             let b = nums.count > 1 ? nums[1] : a
-            for n in min(a, b)...max(a, b) where n >= 1 && n <= count { pages.append(n - 1) }
+            // מצמצמים לגבולות הקובץ לפני הלולאה: "1-999999999" תקע את האפליקציה
+            let first = max(min(a, b), 1), last = min(max(a, b), count)
+            if first <= last { for n in first...last { pages.append(n - 1) } }
         }
         return pages
     }
