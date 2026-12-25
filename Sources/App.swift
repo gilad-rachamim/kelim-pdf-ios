@@ -3,7 +3,15 @@ import UniformTypeIdentifiers
 
 @main
 struct KelimPDFApp: App {
-    init() { SelfTest.runIfAsked() }
+    init() {
+        #if DEBUG
+        // בדיקות בלבד: מצב נקי
+        if ProcessInfo.processInfo.environment["UITEST_RESET"] != nil {
+            UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier!)
+        }
+        #endif
+        SelfTest.runIfAsked()
+    }
     var body: some Scene {
         WindowGroup {
             HomeView()
@@ -150,6 +158,10 @@ struct HomeView: View {
                 .environment(\.layoutDirection, .rightToLeft)
         }
         .onAppear { if !seenGuide && !SelfTest.active { showGuide = true } }
+        #if DEBUG
+        // בדיקות בלבד: קובץ שנכנס לאפליקציה, כמו שיתוף מווטסאפ
+        .task { if inHand == nil, let sample = testSamples.first { take(sample) } }
+        #endif
         .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("הבנתי", role: .cancel) {}
         }

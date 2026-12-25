@@ -2,6 +2,12 @@ import SwiftUI
 import QuickLook
 import VisionKit
 
+#if DEBUG
+var testSamples: [URL] {
+    (ProcessInfo.processInfo.environment["UITEST_SAMPLE"] ?? "").split(separator: "|").map { URL(fileURLWithPath: String($0)) }
+}
+#endif
+
 /// מעתיק קובץ שנבחר לתיקייה זמנית שלנו
 func importFile(_ url: URL) throws -> URL {
     let scoped = url.startAccessingSecurityScopedResource()
